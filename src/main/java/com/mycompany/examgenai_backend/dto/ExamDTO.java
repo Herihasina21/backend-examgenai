@@ -20,6 +20,8 @@ public class ExamDTO {
     private DifficultyLevel difficultyLevel;
     private Long courseId;
     private Long chapterId;
+    private String courseTitle;
+    private String chapterTitle;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<QuestionDTO> questions;
