@@ -77,7 +77,6 @@ public class GeminiService {
                     {
                       "questionText": "texte de la question",
                       "questionType": "QCM",
-                      "points": 2,
                       "difficultyLevel": "MEDIUM",
                       "answers": [
                         { "answerText": "réponse A", "isCorrect": false, "answerOrder": 1 },
@@ -92,6 +91,7 @@ public class GeminiService {
                 - TRUE_FALSE : 2 réponses (Vrai/Faux), une seule isCorrect true
                 - OPEN ou FILL_IN_BLANK : answers vide ou une réponse modèle avec isCorrect true
                 - difficultyLevel : EASY, MEDIUM ou HARD
+                - Ne fixe pas le champ points : il sera calculé automatiquement par le serveur
                 """;
 
         var userPrompt = String.format("""

@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,8 +30,6 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class ExamService {
-
-    private static final String LEGACY_PLACEHOLDER = "Contenu extrait automatiquement ou vide.";
 
     @Autowired
     private ExamRepository examRepository;
@@ -159,7 +158,10 @@ public class ExamService {
             throw new BadRequestException(
                     "Le contenu source ne contient pas de texte exploitable pour la génération.");
         }
-        if (LEGACY_PLACEHOLDER.equals(content.trim())) {
+        var trimmedContent = content.trim();
+        if (ChapterExtractor.EMPTY_CONTENT_FALLBACK.equals(trimmedContent)
+                || ChapterExtractor.EMPTY_DOCUMENT_FALLBACK.equals(trimmedContent)
+                || "Contenu extrait automatiquement ou vide.".equals(trimmedContent)) {
             throw new BadRequestException(
                     "Le contenu n'a pas encore été extrait. Ré-uploadez le cours.");
         }
@@ -188,8 +190,10 @@ public class ExamService {
 
     private List<Question> buildQuestions(List<GeneratedQuestionDTO> generatedQuestions, Exam exam, DifficultyLevel defaultDifficulty) {
         List<Question> questions = new ArrayList<>();
+        List<BigDecimal> distributedPoints = distributePoints(generatedQuestions, defaultDifficulty);
 
-        for (GeneratedQuestionDTO generatedQuestion : generatedQuestions) {
+        for (int i = 0; i < generatedQuestions.size(); i++) {
+            GeneratedQuestionDTO generatedQuestion = generatedQuestions.get(i);
             var options = new ArrayList<String>();
             var correctAnswer = "";
 
@@ -217,9 +221,12 @@ public class ExamService {
             question.setQuestionType(
                     generatedQuestion.getQuestionType() != null ? generatedQuestion.getQuestionType() : QuestionType.QCM
             );
-            question.setPoints(generatedQuestion.getPoints() != null ? generatedQuestion.getPoints() : 1);
+            var questionDifficulty = generatedQuestion.getDifficultyLevel() != null
+                    ? generatedQuestion.getDifficultyLevel()
+                    : defaultDifficulty;
+            question.setPoints(distributedPoints.get(i));
             question.setDifficulty(
-                    generatedQuestion.getDifficultyLevel() != null ? generatedQuestion.getDifficultyLevel() : defaultDifficulty
+                    questionDifficulty
             );
             question.setOptions(options);
             question.setCorrectAnswer(correctAnswer);
@@ -228,6 +235,220 @@ public class ExamService {
         }
 
         return questions;
+    }
+
+    static List<BigDecimal> distributePoints(
+            List<GeneratedQuestionDTO> generatedQuestions,
+            DifficultyLevel defaultDifficulty) {
+        int questionCount = generatedQuestions.size();
+        int totalHalfPoints = 40;
+        int[] weights = new int[questionCount];
+        long weightSum = 0;
+
+        for (int i = 0; i < questionCount; i++) {
+            var question = generatedQuestions.get(i);
+            var difficulty = question.getDifficultyLevel() != null
+                    ? question.getDifficultyLevel()
+                    : defaultDifficulty;
+            var type = question.getQuestionType() != null
+                    ? question.getQuestionType()
+                    : QuestionType.QCM;
+
+            int weight = switch (difficulty) {
+                case EASY -> 2;
+                case MEDIUM -> 4;
+                case HARD -> 6;
+            };
+            if (type == QuestionType.OPEN) {
+                weight += 2;
+            } else if (type == QuestionType.TRUE_FALSE) {
+                weight = Math.max(1, weight - 2);
+            }
+            weights[i] = weight;
+            weightSum += weight;
+        }
+
+        int[] allocatedHalfPoints = new int[questionCount];
+        int allocatedSum = 0;
+        long[] remainders = new long[questionCount];
+        for (int i = 0; i < questionCount; i++) {
+            var numerator = (long) totalHalfPoints * weights[i];
+            allocatedHalfPoints[i] = (int) (numerator / weightSum);
+            remainders[i] = numerator % weightSum;
+            allocatedSum += allocatedHalfPoints[i];
+        }
+
+        for (int remaining = totalHalfPoints - allocatedSum; remaining > 0; remaining--) {
+            int selected = -1;
+            for (int i = 0; i < questionCount; i++) {
+                if (selected == -1
+                        || remainders[i] > remainders[selected]
+                        || (remainders[i] == remainders[selected] && weights[i] > weights[selected])) {
+                    selected = i;
+                }
+            }
+            allocatedHalfPoints[selected]++;
+            remainders[selected] = -1;
+        }
+
+        var result = new ArrayList<BigDecimal>(questionCount);
+        for (int halfPoints : allocatedHalfPoints) {
+            result.add(BigDecimal.valueOf(halfPoints).divide(BigDecimal.valueOf(2))
+                    .setScale(1));
+        }
+        return result;
+    }
+
+    public static void normalizeExamPoints(List<Question> questions, DifficultyLevel defaultDifficulty) {
+        if (questions == null || questions.isEmpty()) {
+            return;
+        }
+
+        int totalHalfPoints = 40;
+        int[] weights = new int[questions.size()];
+        long weightSum = 0;
+        for (int i = 0; i < questions.size(); i++) {
+            var question = questions.get(i);
+            var difficulty = question.getDifficulty() != null
+                    ? question.getDifficulty()
+                    : defaultDifficulty;
+            var type = question.getQuestionType() != null
+                    ? question.getQuestionType()
+                    : QuestionType.QCM;
+            int weight = switch (difficulty) {
+                case EASY -> 2;
+                case MEDIUM -> 4;
+                case HARD -> 6;
+            };
+            if (type == QuestionType.OPEN) {
+                weight += 2;
+            } else if (type == QuestionType.TRUE_FALSE) {
+                weight = Math.max(1, weight - 2);
+            }
+            weights[i] = weight;
+            weightSum += weight;
+        }
+
+        int[] allocated = new int[questions.size()];
+        long[] remainders = new long[questions.size()];
+        int allocatedSum = 0;
+        for (int i = 0; i < questions.size(); i++) {
+            long numerator = (long) totalHalfPoints * weights[i];
+            allocated[i] = (int) (numerator / weightSum);
+            remainders[i] = numerator % weightSum;
+            allocatedSum += allocated[i];
+        }
+        for (int remaining = totalHalfPoints - allocatedSum; remaining > 0; remaining--) {
+            int selected = 0;
+            for (int i = 1; i < questions.size(); i++) {
+                if (remainders[i] > remainders[selected]
+                        || (remainders[i] == remainders[selected] && weights[i] > weights[selected])) {
+                    selected = i;
+                }
+            }
+            allocated[selected]++;
+            remainders[selected] = -1;
+        }
+
+        for (int i = 0; i < questions.size(); i++) {
+            questions.get(i).setPoints(
+                    BigDecimal.valueOf(allocated[i]).divide(BigDecimal.valueOf(2)).setScale(1));
+        }
+    }
+
+    public static void normalizeExamPointsPreserving(
+            List<Question> questions,
+            DifficultyLevel defaultDifficulty,
+            Long preservedQuestionId) {
+        if (questions == null || questions.isEmpty()) {
+            return;
+        }
+
+        Question preserved = questions.stream()
+                .filter(question -> question.getId() != null
+                        && question.getId().equals(preservedQuestionId))
+                .findFirst()
+                .orElse(null);
+        if (preserved == null) {
+            normalizeExamPoints(questions, defaultDifficulty);
+            return;
+        }
+
+        var preservedPoints = preserved.getPoints();
+        if (preservedPoints == null) {
+            normalizeExamPoints(questions, defaultDifficulty);
+            return;
+        }
+
+        var remaining = questions.stream()
+                .filter(question -> !question.getId().equals(preservedQuestionId))
+                .toList();
+        if (remaining.isEmpty()) {
+            preserved.setPoints(BigDecimal.valueOf(20).setScale(1));
+            return;
+        }
+
+        int targetHalfPoints = 40 - preservedPoints.multiply(BigDecimal.valueOf(2)).intValue();
+        if (targetHalfPoints < remaining.size()) {
+            preserved.setPoints(BigDecimal.valueOf(20 - remaining.size() / 2.0).setScale(1));
+            targetHalfPoints = remaining.size();
+        }
+
+        int[] weights = new int[remaining.size()];
+        long weightSum = 0;
+        for (int i = 0; i < remaining.size(); i++) {
+            var question = remaining.get(i);
+            var difficulty = question.getDifficulty() != null
+                    ? question.getDifficulty()
+                    : defaultDifficulty;
+            var type = question.getQuestionType() != null
+                    ? question.getQuestionType()
+                    : QuestionType.QCM;
+            int weight = switch (difficulty) {
+                case EASY -> 2;
+                case MEDIUM -> 4;
+                case HARD -> 6;
+            };
+            if (type == QuestionType.OPEN) {
+                weight += 2;
+            } else if (type == QuestionType.TRUE_FALSE) {
+                weight = Math.max(1, weight - 2);
+            }
+            weights[i] = weight;
+            weightSum += weight;
+        }
+
+        int[] allocated = new int[remaining.size()];
+        long[] remainders = new long[remaining.size()];
+        int allocatedSum = remaining.size();
+        for (int i = 0; i < remaining.size(); i++) {
+            allocated[i] = 1;
+        }
+
+        int extraHalfPoints = targetHalfPoints - allocatedSum;
+        for (int i = 0; i < remaining.size() && extraHalfPoints > 0; i++) {
+            long numerator = (long) extraHalfPoints * weights[i];
+            allocated[i] += (int) (numerator / weightSum);
+            remainders[i] = numerator % weightSum;
+        }
+
+        allocatedSum = java.util.Arrays.stream(allocated).sum();
+        for (int remainingExtra = targetHalfPoints - allocatedSum; remainingExtra > 0; remainingExtra--) {
+            int selected = 0;
+            for (int i = 1; i < remaining.size(); i++) {
+                if (remainders[i] > remainders[selected]
+                        || (remainders[i] == remainders[selected] && weights[i] > weights[selected])) {
+                    selected = i;
+                }
+            }
+            allocated[selected]++;
+            remainders[selected] = -1;
+        }
+
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).setPoints(
+                    BigDecimal.valueOf(allocated[i]).divide(BigDecimal.valueOf(2)).setScale(1));
+        }
     }
 
     private ExamDTO toExamDTO(Exam exam) {

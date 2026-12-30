@@ -5,6 +5,7 @@ import com.mycompany.examgenai_backend.enums.QuestionType;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,8 +32,8 @@ public class Question {
     @Column(nullable = false, length = 20)
     private DifficultyLevel difficulty;
 
-    @Column(nullable = false)
-    private Integer points;
+    @Column(nullable = false, precision = 5, scale = 2)
+    private BigDecimal points;
 
     @ElementCollection
     @CollectionTable(

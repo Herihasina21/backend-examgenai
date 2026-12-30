@@ -2,6 +2,7 @@ package com.mycompany.examgenai_backend.service.export;
 
 import com.mycompany.examgenai_backend.entity.Exam;
 
+import java.math.BigDecimal;
 import java.text.Normalizer;
 
 /**
@@ -45,6 +46,13 @@ public final class ExportFormatUtils {
         return "Cours";
     }
 
+    public static String formatPoints(BigDecimal points) {
+        if (points == null) {
+            return "0";
+        }
+        return points.stripTrailingZeros().toPlainString();
+    }
+
     /**
      * Normalise apostrophes / tirets typographiques pour Helvetica (WinAnsi),
      * afin d'éviter les "?" dans le PDF.
@@ -80,7 +88,6 @@ public final class ExportFormatUtils {
             } else if (c >= 32 && c <= 255) {
                 sb.append(c);
             } else {
-                // Dernier recours : retirer les diacritiques hors Latin-1
                 var stripped = Normalizer.normalize(String.valueOf(c), Normalizer.Form.NFD)
                         .replaceAll("\\p{M}+", "");
                 if (!stripped.isEmpty()) {

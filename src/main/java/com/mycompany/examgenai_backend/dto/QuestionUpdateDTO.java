@@ -2,7 +2,7 @@ package com.mycompany.examgenai_backend.dto;
 
 import com.mycompany.examgenai_backend.enums.QuestionType;
 import com.mycompany.examgenai_backend.enums.DifficultyLevel;
-import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -11,6 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.List;
+import java.math.BigDecimal;
 
 @Getter
 @Setter
@@ -28,8 +29,8 @@ public class QuestionUpdateDTO {
     private DifficultyLevel difficulty;
 
     @NotNull(message = "Le nombre de points est obligatoire")
-    @Min(value = 1, message = "Le nombre de points doit être >= 1")
-    private Integer points;
+    @DecimalMin(value = "0.5", inclusive = true, message = "Le nombre de points doit être >= 0.5")
+    private BigDecimal points;
 
     private List<String> options;
 
