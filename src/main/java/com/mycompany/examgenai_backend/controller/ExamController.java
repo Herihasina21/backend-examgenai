@@ -24,6 +24,12 @@ public class ExamController {
     @Autowired
     private ExamService examService;
 
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<ExamDTO>>> getAllExams() {
+        List<ExamDTO> exams = examService.getAllExams();
+        return ResponseEntity.ok(new ApiResponse<>(true, "Examens récupérés avec succès", exams));
+    }
+
     @PostMapping("/generate")
     public ResponseEntity<ApiResponse<ExamDTO>> generateExam(@RequestBody ExamGenerationRequestDTO request) {
         ExamDTO exam = examService.generateExam(request);

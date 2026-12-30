@@ -118,6 +118,12 @@ public class ExamService {
         return examRepository.findById(id).map(this::toExamDTO);
     }
 
+    public List<ExamDTO> getAllExams() {
+        return examRepository.findAll().stream()
+                .map(this::toExamDTO)
+                .collect(Collectors.toList());
+    }
+
     public List<ExamDTO> getExamsByChapter(Long chapterId) {
         return examRepository.findByChapterId(chapterId).stream()
                 .map(this::toExamDTO)
@@ -463,9 +469,11 @@ public class ExamService {
 
         if (exam.getChapter() != null) {
             dto.setChapterId(exam.getChapter().getId());
+            dto.setChapterTitle(exam.getChapter().getTitle());
         }
         if (exam.getCourse() != null) {
             dto.setCourseId(exam.getCourse().getId());
+            dto.setCourseTitle(exam.getCourse().getTitle());
         }
 
         if (exam.getQuestions() != null) {
