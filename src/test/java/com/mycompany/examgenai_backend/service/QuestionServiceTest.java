@@ -17,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -118,7 +119,7 @@ class QuestionServiceTest {
         dto.setStatement("Quelle est la capitale de Madagascar ?");
         dto.setQuestionType(QuestionType.OPEN);
         dto.setDifficulty(DifficultyLevel.MEDIUM);
-        dto.setPoints(2);
+        dto.setPoints(new BigDecimal("2"));
         dto.setOptions(List.of());
         dto.setCorrectAnswer("Antananarivo");
         return dto;

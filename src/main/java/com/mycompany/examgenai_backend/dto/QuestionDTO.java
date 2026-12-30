@@ -8,6 +8,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Getter
@@ -21,7 +22,7 @@ public class QuestionDTO {
     private String statement;
     private QuestionType questionType;
     private DifficultyLevel difficulty;
-    private Integer points;
+    private BigDecimal points;
     private List<String> options;
     private String correctAnswer;
     private String explanation;

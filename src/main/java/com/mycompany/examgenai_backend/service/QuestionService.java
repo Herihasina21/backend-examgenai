@@ -32,6 +32,7 @@ public class QuestionService {
                         "Examen introuvable avec id: " + dto.getExamId()));
 
         validateQuestion(dto.getQuestionType(), dto.getOptions(), dto.getCorrectAnswer());
+        validatePoints(dto.getPoints());
 
         Question question = Question.builder()
                 .statement(dto.getStatement())
@@ -46,6 +47,7 @@ public class QuestionService {
 
         Question saved = questionRepository.save(question);
         syncTotalQuestions(exam);
+        normalizeExamPointsPreserving(exam, saved.getId());
         return questionMapper.toDTO(saved);
     }
 
@@ -70,6 +72,7 @@ public class QuestionService {
         Question question = findQuestionOrThrow(id);
 
         validateQuestion(dto.getQuestionType(), dto.getOptions(), dto.getCorrectAnswer());
+        validatePoints(dto.getPoints());
 
         question.setStatement(dto.getStatement());
         question.setQuestionType(dto.getQuestionType());
@@ -80,6 +83,7 @@ public class QuestionService {
         question.setExplanation(dto.getExplanation());
 
         Question updated = questionRepository.save(question);
+        normalizeExamPointsPreserving(question.getExam(), question.getId());
         return questionMapper.toDTO(updated);
     }
 
@@ -89,6 +93,7 @@ public class QuestionService {
         Exam exam = question.getExam();
         questionRepository.delete(question);
         syncTotalQuestions(exam);
+        normalizeExamPoints(exam);
     }
 
     private Question findQuestionOrThrow(Long id) {
@@ -101,6 +106,29 @@ public class QuestionService {
         long count = questionRepository.countByExamId(exam.getId());
         exam.setTotalQuestions((int) count);
         examRepository.save(exam);
+    }
+
+    private void normalizeExamPoints(Exam exam) {
+        var questions = questionRepository.findByExamId(exam.getId());
+        ExamService.normalizeExamPoints(questions, exam.getDifficultyLevel());
+        questionRepository.saveAll(questions);
+    }
+
+    private void normalizeExamPointsPreserving(Exam exam, Long preservedQuestionId) {
+        var questions = questionRepository.findByExamId(exam.getId());
+        ExamService.normalizeExamPointsPreserving(
+                questions,
+                exam.getDifficultyLevel(),
+                preservedQuestionId);
+        questionRepository.saveAll(questions);
+    }
+
+    private void validatePoints(java.math.BigDecimal points) {
+        if (points == null || points.compareTo(java.math.BigDecimal.valueOf(0.5)) < 0
+                || points.compareTo(java.math.BigDecimal.valueOf(20)) > 0) {
+            throw new InvalidQuestionException(
+                    "Le nombre de points doit être compris entre 0.5 et 20.");
+        }
     }
 
     private void validateQuestion(QuestionType type, List<String> options, String correctAnswer) {

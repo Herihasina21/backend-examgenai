@@ -19,6 +19,7 @@ import java.math.BigInteger;
 import java.util.List;
 
 import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.formatDuration;
+import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.formatPoints;
 import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.resolveCourseTitle;
 
 @Service
@@ -136,7 +137,7 @@ public class DocxExportService {
         statementParagraph.setSpacingBefore(200);
         XWPFRun statementRun = statementParagraph.createRun();
         statementRun.setText(index + ". " + question.getStatement()
-                + "  (" + question.getPoints() + " pt)");
+                + "  (" + formatPoints(question.getPoints()) + " pt)");
         statementRun.setBold(true);
         statementRun.setFontSize(12);
 

@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.formatDuration;
+import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.formatPoints;
 import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.resolveCourseTitle;
 import static com.mycompany.examgenai_backend.service.export.ExportFormatUtils.sanitizeForPdf;
 
@@ -193,7 +194,7 @@ public class PdfExportService {
             yPosition -= 6f;
 
             String header = index + ". " + sanitizeForPdf(question.getStatement())
-                    + "  (" + question.getPoints() + " pt)";
+                    + "  (" + formatPoints(question.getPoints()) + " pt)";
             writeWrappedText(header, FONT_QUESTION, 12f, 0);
 
             switch (question.getQuestionType()) {
